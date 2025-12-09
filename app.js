@@ -2,8 +2,64 @@
 // Configuration & Constants
 // ============================================
 const ADMIN_PIN = '1999'; // Change this to your desired PIN
+const TIMEZONE = 'Asia/Karachi'; // Pakistan timezone
 let isAdmin = false;
 let currentAdminPin = null; // PIN stored in memory only
+
+// ============================================
+// Timezone Helper Functions
+// ============================================
+function getPakistanTime() {
+    return new Date(new Date().toLocaleString('en-US', { timeZone: TIMEZONE }));
+}
+
+function formatPakistanTime(date = null) {
+    const pakDate = date ? new Date(date.toLocaleString('en-US', { timeZone: TIMEZONE })) : getPakistanTime();
+    return pakDate.toTimeString().slice(0, 5); // Returns HH:MM format
+}
+
+function getPakistanDate() {
+    const pakDate = getPakistanTime();
+    return pakDate.toISOString().split('T')[0]; // Returns YYYY-MM-DD format
+}
+
+function parseTimeInput(timeStr) {
+    if (!timeStr) return null;
+    
+    // Remove whitespace and convert to lowercase
+    timeStr = timeStr.trim().toLowerCase();
+    
+    // Check if it's 24-hour format (contains only numbers and colon, or ends with :00)
+    const is24Hour = /^\d{1,2}:\d{2}$/.test(timeStr) && !timeStr.includes('am') && !timeStr.includes('pm');
+    
+    if (is24Hour) {
+        // 24-hour format (e.g., "18:30")
+        const [hours, minutes] = timeStr.split(':').map(Number);
+        if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+            return { hours, minutes, formatted: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}` };
+        }
+    } else {
+        // 12-hour format (e.g., "6:30pm" or "6:30 pm")
+        const match = timeStr.match(/(\d{1,2}):(\d{2})\s*(am|pm)/);
+        if (match) {
+            let hours = parseInt(match[1]);
+            const minutes = parseInt(match[2]);
+            const period = match[3];
+            
+            if (period === 'pm' && hours !== 12) {
+                hours += 12;
+            } else if (period === 'am' && hours === 12) {
+                hours = 0;
+            }
+            
+            if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+                return { hours, minutes, formatted: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}` };
+            }
+        }
+    }
+    
+    return null;
+}
 
 // ============================================
 // API Configuration
@@ -295,14 +351,15 @@ function updateUIForAdminMode() {
 // Initialize
 // ============================================
 document.addEventListener('DOMContentLoaded', async () => {
-    // Set today's date as default
-    const today = new Date().toISOString().split('T')[0];
+    // Set today's date as default (Pakistan time)
+    const today = getPakistanDate();
     document.getElementById('attendanceDate').value = today;
     const adminRecordDate = document.getElementById('adminRecordDate');
     if (adminRecordDate) adminRecordDate.value = today;
     
-    // Set current month as default
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    // Set current month as default (Pakistan time)
+    const pakDate = getPakistanTime();
+    const currentMonth = pakDate.toISOString().slice(0, 7);
     document.getElementById('historyMonth').value = currentMonth;
     document.getElementById('salaryMonth').value = currentMonth;
     const myHistoryMonth = document.getElementById('myHistoryMonth');
@@ -349,7 +406,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Set default task month
     const taskMonth = document.getElementById('taskMonth');
     if (taskMonth) {
-        taskMonth.value = new Date().toISOString().slice(0, 7);
+        taskMonth.value = pakDate.toISOString().slice(0, 7);
     }
 });
 
@@ -496,7 +553,7 @@ function showEditRecordModal(employeeId = null, date = null) {
             loadRecordForEdit(adminEmployee, adminDate);
         } else {
             // New record
-            editDate.value = adminDate || new Date().toISOString().split('T')[0];
+            editDate.value = adminDate || getPakistanDate();
             editCheckIn.value = '';
             editCheckOut.value = '';
             editLeaveType.value = 'normal';
@@ -728,7 +785,7 @@ async function addEmployee(e) {
         monthlySalary: encryptedSalary, // Encrypted
         workHoursPerDay: workHours,
         expectedCheckIn: checkInTime,
-        createdAt: new Date().toISOString()
+        createdAt: getPakistanTime().toISOString()
     };
     
     try {
@@ -999,8 +1056,8 @@ async function checkIn() {
     }
     
     // For work from home, half leave, or normal - proceed with check-in
-    const now = new Date();
-    const currentTime = now.toTimeString().slice(0, 5);
+    const now = getPakistanTime();
+    const currentTime = formatPakistanTime(now);
     const dateTime = now.toISOString();
     
     // Check if already checked in today
@@ -1114,8 +1171,8 @@ async function checkOut(tasksSummary) {
         return;
     }
     
-    const now = new Date();
-    const currentTime = now.toTimeString().slice(0, 5);
+    const now = getPakistanTime();
+    const currentTime = formatPakistanTime(now);
     const dateTime = now.toISOString();
     
     // Find existing record
@@ -1338,6 +1395,116 @@ function viewMyAttendanceHistory() {
             <h4>Summary</h4>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-top: 10px;">
                 <div><strong>Total Days:</strong> ${totalDays}</div>
+                <div><strong>Present:</strong> ${presentDays}</div>
+                <div><strong>Absent:</strong> ${absentDays}</div>
+                <div><strong>Approved Off:</strong> ${approvedOffDays}</div>
+                <div><strong>Unapproved Off:</strong> ${unapprovedOffDays}</div>
+                <div><strong>Total Work Hours:</strong> ${totalWorkHours.toFixed(2)} hrs</div>
+            </div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Check-in</th>
+                    <th>Check-out</th>
+                    <th>Work Hours</th>
+                    <th>Leave Type</th>
+                    <th>Status</th>
+                    <th>Tasks</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${tableRows}
+            </tbody>
+        </table>
+    `;
+}
+
+// View all records for an employee (public view)
+function viewAllMyRecords() {
+    const employeeId = document.getElementById('allRecordsEmployee').value;
+    const filterType = document.querySelector('input[name="recordFilter"]:checked').value;
+    const recordsDiv = document.getElementById('allRecordsView');
+    
+    if (!employeeId) {
+        alert('Please select your employee ID');
+        return;
+    }
+    
+    let records = attendanceRecords.filter(record => record.employeeId === employeeId);
+    
+    if (filterType === 'today') {
+        const today = getPakistanDate();
+        records = records.filter(record => record.date === today);
+    }
+    
+    // Sort by date (newest first)
+    records.sort((a, b) => b.date.localeCompare(a.date));
+    
+    if (records.length === 0) {
+        recordsDiv.innerHTML = `<div class="empty-state">No attendance records found${filterType === 'today' ? ' for today' : ''}</div>`;
+        return;
+    }
+    
+    const employee = employees.find(emp => emp.id === employeeId);
+    const tableRows = records.map(record => {
+        let status = 'Absent';
+        const leaveType = record.leaveType || 'normal';
+        
+        if (record.isFullDayOff) {
+            status = leaveType === 'approved-off' ? 'Approved Off' : 'Unapproved Off';
+        } else if (record.checkIn && record.checkOut) {
+            status = record.isLate || record.isEarlyLeave ? 'Late/Early' : 'Present';
+        } else if (record.checkIn || record.checkOut) {
+            status = 'Partial';
+        }
+        
+        const leaveTypeDisplay = leaveType !== 'normal' 
+            ? `<span class="leave-type-badge ${leaveType}">${getLeaveTypeLabel(leaveType)}</span>`
+            : '-';
+        
+        const tasksDisplay = record.tasksSummary 
+            ? `<button class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.85em;" onclick="showTaskView('${record.tasksSummary.replace(/'/g, "\\'")}', '${record.employeeName}', '${record.date}')">View</button>`
+            : '-';
+        
+        // Format date nicely
+        const dateObj = new Date(record.date + 'T00:00:00');
+        const formattedDate = dateObj.toLocaleDateString('en-US', { 
+            weekday: 'short', 
+            year: 'numeric', 
+            month: 'short', 
+            day: 'numeric',
+            timeZone: TIMEZONE
+        });
+        
+        return `
+            <tr>
+                <td>${formattedDate}<br><small style="color: #666;">${record.date}</small></td>
+                <td>${record.checkIn || '-'}</td>
+                <td>${record.checkOut || '-'}</td>
+                <td>${record.workHours ? record.workHours.toFixed(2) + ' hrs' : '-'}</td>
+                <td>${leaveTypeDisplay}</td>
+                <td><span class="status ${status.toLowerCase().replace('/', '-').replace(' ', '-')}">${status}</span></td>
+                <td>${tasksDisplay}</td>
+            </tr>
+        `;
+    }).join('');
+    
+    // Calculate summary statistics
+    const totalDays = records.length;
+    const presentDays = records.filter(r => r.checkIn && r.checkOut && !r.isFullDayOff).length;
+    const absentDays = records.filter(r => !r.checkIn && !r.checkOut && !r.isFullDayOff).length;
+    const approvedOffDays = records.filter(r => r.leaveType === 'approved-off').length;
+    const unapprovedOffDays = records.filter(r => r.leaveType === 'unapproved-off').length;
+    const totalWorkHours = records.reduce((sum, r) => sum + (r.workHours || 0), 0);
+    
+    recordsDiv.innerHTML = `
+        <h3>${employee ? employee.name : 'Employee'} - ${filterType === 'today' ? "Today's Records" : 'All Records'}</h3>
+        <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+            <h4>Summary</h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-top: 10px;">
+                <div><strong>Total Records:</strong> ${totalDays}</div>
                 <div><strong>Present:</strong> ${presentDays}</div>
                 <div><strong>Absent:</strong> ${absentDays}</div>
                 <div><strong>Approved Off:</strong> ${approvedOffDays}</div>
@@ -1593,7 +1760,7 @@ async function calculateSalary() {
     if (monthTasks.length > 0) {
         const completedTasks = monthTasks.filter(t => t.status === 'completed').length;
         const overdueTasks = monthTasks.filter(t => 
-            t.status === 'pending' && new Date(t.dueDate) < new Date()
+            t.status === 'pending' && new Date(t.dueDate + 'T00:00:00') < getPakistanTime()
         ).length;
         
         const completionRate = (completedTasks / monthTasks.length) * 100;
@@ -1770,7 +1937,7 @@ async function saveTask(e) {
         dueDate,
         priority,
         status: 'pending',
-        createdAt: new Date().toISOString(),
+        createdAt: getPakistanTime().toISOString(),
         completedAt: null
     };
     
@@ -1823,7 +1990,9 @@ function viewTasks() {
     monthTasks.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     
     tasksList.innerHTML = monthTasks.map(task => {
-        const isOverdue = task.status === 'pending' && new Date(task.dueDate) < new Date();
+        const pakNow = getPakistanTime();
+        const taskDueDate = new Date(task.dueDate + 'T00:00:00');
+        const isOverdue = task.status === 'pending' && taskDueDate < pakNow;
         const statusClass = task.status === 'completed' ? 'completed' : (isOverdue ? 'overdue' : 'pending');
         
         return `
@@ -1839,13 +2008,13 @@ function viewTasks() {
                     </div>
                 </div>
                 <div class="task-item-meta">
-                    <span><strong>Due:</strong> ${new Date(task.dueDate).toLocaleDateString()}</span>
+                    <span><strong>Due:</strong> ${new Date(task.dueDate + 'T00:00:00').toLocaleDateString('en-US', { timeZone: TIMEZONE })}</span>
                     <span class="task-priority ${task.priority}">${task.priority.toUpperCase()}</span>
                     <span class="task-status ${statusClass}">${task.status === 'completed' ? 'Completed' : (isOverdue ? 'Overdue' : 'Pending')}</span>
                 </div>
                 ${task.description ? `<p style="margin-top: 10px; color: #666;">${task.description}</p>` : ''}
                 ${task.status === 'completed' && task.completedAt 
-                    ? `<p style="margin-top: 5px; font-size: 0.85em; color: #155724;">Completed on: ${new Date(task.completedAt).toLocaleDateString()}</p>`
+                    ? `<p style="margin-top: 5px; font-size: 0.85em; color: #155724;">Completed on: ${new Date(task.completedAt).toLocaleDateString('en-US', { timeZone: TIMEZONE })}</p>`
                     : ''
                 }
             </div>
@@ -1868,7 +2037,7 @@ async function markTaskDone(taskId) {
             await apiPut(`tasks/${taskId}`, {
                 ...task,
                 status: 'completed',
-                completedAt: new Date().toISOString()
+                completedAt: getPakistanTime().toISOString()
             });
             await loadDataFromAPI();
             
@@ -1919,8 +2088,9 @@ function calculatePerformance(employeeId, month, monthTasks) {
     const totalTasks = monthTasks.length;
     const completedTasks = monthTasks.filter(t => t.status === 'completed').length;
     const pendingTasks = totalTasks - completedTasks;
+    const pakNow = getPakistanTime();
     const overdueTasks = monthTasks.filter(t => 
-        t.status === 'pending' && new Date(t.dueDate) < new Date()
+        t.status === 'pending' && new Date(t.dueDate + 'T00:00:00') < pakNow
     ).length;
     
     const completionRate = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
@@ -1992,7 +2162,7 @@ async function exportDataAsJSON() {
     }));
     
     const exportData = {
-        exportDate: new Date().toISOString(),
+        exportDate: getPakistanTime().toISOString(),
         employees: decryptedEmployees,
         attendanceRecords: attendanceRecords
     };
@@ -2002,7 +2172,7 @@ async function exportDataAsJSON() {
     const url = URL.createObjectURL(dataBlob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `attendance_backup_${new Date().toISOString().split('T')[0]}.json`;
+    link.download = `attendance_backup_${getPakistanDate()}.json`;
     link.click();
     URL.revokeObjectURL(url);
     
@@ -2035,7 +2205,7 @@ async function exportDataAsCSV() {
     const url = URL.createObjectURL(dataBlob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `attendance_backup_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `attendance_backup_${getPakistanDate()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     

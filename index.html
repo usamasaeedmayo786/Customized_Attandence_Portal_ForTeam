@@ -214,6 +214,30 @@
             <div id="myAttendanceHistory" class="card"></div>
         </section>
 
+        <!-- Employee All Records View (Public) -->
+        <section class="section">
+            <h2>📋 View All My Records</h2>
+            <div class="card">
+                <p style="margin-bottom: 15px;">View all your attendance records - today, previous days, and all months.</p>
+                <div class="form-group">
+                    <label for="allRecordsEmployee">Select Your Employee ID:</label>
+                    <select id="allRecordsEmployee">
+                        <option value="">-- Select Your ID --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="recordFilter" value="today" checked> Today
+                    </label>
+                    <label style="margin-left: 20px;">
+                        <input type="radio" name="recordFilter" value="all"> All Records
+                    </label>
+                </div>
+                <button id="viewAllRecordsBtn" class="btn btn-secondary">View Records</button>
+            </div>
+            <div id="allRecordsView" class="card"></div>
+        </section>
+
         <!-- Attendance Tracking Section -->
         <section class="section">
             <h2>⏰ Daily Attendance</h2>
