@@ -22,54 +22,87 @@ let tasks = [];
 // ============================================
 async function apiGet(endpoint) {
     try {
-        const response = await fetch(`${API_BASE_URL}/api/${endpoint}`);
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        const url = `${API_BASE_URL}/api/${endpoint}`;
+        console.log(`[API] GET ${url}`); // Debug log
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include'
+        });
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error(`[API] Error ${response.status}:`, errorText);
+            throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
+        }
         return await response.json();
     } catch (error) {
-        console.error(`Error fetching ${endpoint}:`, error);
+        console.error(`[API] Error fetching ${endpoint}:`, error);
+        showStatus(`Error loading data: ${error.message}`, 'error');
         return [];
     }
 }
 
 async function apiPost(endpoint, data) {
     try {
-        const response = await fetch(`${API_BASE_URL}/api/${endpoint}`, {
+        const url = `${API_BASE_URL}/api/${endpoint}`;
+        console.log(`[API] POST ${url}`, data); // Debug log
+        const response = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify(data)
         });
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error(`[API] Error ${response.status}:`, errorText);
+            throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
+        }
         return await response.json();
     } catch (error) {
-        console.error(`Error posting to ${endpoint}:`, error);
+        console.error(`[API] Error posting to ${endpoint}:`, error);
         throw error;
     }
 }
 
 async function apiPut(endpoint, data) {
     try {
-        const response = await fetch(`${API_BASE_URL}/api/${endpoint}`, {
+        const url = `${API_BASE_URL}/api/${endpoint}`;
+        console.log(`[API] PUT ${url}`, data); // Debug log
+        const response = await fetch(url, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify(data)
         });
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error(`[API] Error ${response.status}:`, errorText);
+            throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
+        }
         return await response.json();
     } catch (error) {
-        console.error(`Error putting to ${endpoint}:`, error);
+        console.error(`[API] Error putting to ${endpoint}:`, error);
         throw error;
     }
 }
 
 async function apiDelete(endpoint) {
     try {
-        const response = await fetch(`${API_BASE_URL}/api/${endpoint}`, {
-            method: 'DELETE'
+        const url = `${API_BASE_URL}/api/${endpoint}`;
+        console.log(`[API] DELETE ${url}`); // Debug log
+        const response = await fetch(url, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include'
         });
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error(`[API] Error ${response.status}:`, errorText);
+            throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
+        }
         return await response.json();
     } catch (error) {
-        console.error(`Error deleting ${endpoint}:`, error);
+        console.error(`[API] Error deleting ${endpoint}:`, error);
         throw error;
     }
 }
@@ -77,11 +110,17 @@ async function apiDelete(endpoint) {
 // Load data from API
 async function loadDataFromAPI() {
     try {
+        console.log('[APP] Loading data from API...');
         employees = await apiGet('employees');
         attendanceRecords = await apiGet('attendance');
         tasks = await apiGet('tasks');
+        console.log('[APP] Data loaded:', {
+            employees: employees.length,
+            attendanceRecords: attendanceRecords.length,
+            tasks: tasks.length
+        });
     } catch (error) {
-        console.error('Error loading data:', error);
+        console.error('[APP] Error loading data:', error);
         showStatus('Error loading data. Please refresh the page.', 'error');
     }
 }
@@ -488,7 +527,7 @@ function loadRecordForEdit(employeeId, date) {
     }
 }
 
-function saveEditedRecord() {
+async function saveEditedRecord() {
     const employeeId = document.getElementById('editEmployee').value;
     const date = document.getElementById('editDate').value;
     const checkIn = document.getElementById('editCheckIn').value;
@@ -589,7 +628,7 @@ function saveEditedRecord() {
     }
 }
 
-function deleteRecord(employeeId = null, date = null) {
+async function deleteRecord(employeeId = null, date = null) {
     if (!isAdmin) {
         alert('Only admin can delete records');
         return;
@@ -620,7 +659,7 @@ function deleteRecord(employeeId = null, date = null) {
     }
 }
 
-function resetRecord() {
+async function resetRecord() {
     if (!isAdmin) {
         alert('Only admin can reset records');
         return;
@@ -897,7 +936,7 @@ async function loadEmployeeInfoView() {
 // ============================================
 // Attendance Functions
 // ============================================
-function checkIn() {
+async function checkIn() {
     const employeeId = document.getElementById('attendanceEmployee').value;
     const date = document.getElementById('attendanceDate').value;
     const leaveType = document.getElementById('leaveType').value;
@@ -1600,7 +1639,7 @@ function resetTaskForm() {
     document.getElementById('taskPriority').value = 'medium';
 }
 
-function saveTask(e) {
+async function saveTask(e) {
     e.preventDefault();
     
     if (!isAdmin) {
@@ -1720,7 +1759,7 @@ function viewTasks() {
     calculatePerformance(employeeId, month, monthTasks);
 }
 
-function markTaskDone(taskId) {
+async function markTaskDone(taskId) {
     if (!isAdmin) {
         alert('Only admin can mark tasks as done');
         return;
@@ -1749,7 +1788,7 @@ function markTaskDone(taskId) {
     }
 }
 
-function deleteTask(taskId) {
+async function deleteTask(taskId) {
     if (!isAdmin) {
         alert('Only admin can delete tasks');
         return;

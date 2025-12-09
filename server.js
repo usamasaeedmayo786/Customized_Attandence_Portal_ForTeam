@@ -8,9 +8,18 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 
 // Middleware
-app.use(cors());
+app.use(cors({
+    origin: true, // Allow all origins
+    credentials: true
+}));
 app.use(express.json());
 app.use(express.static(__dirname));
+
+// Log all API requests for debugging
+app.use('/api', (req, res, next) => {
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`, req.body || '');
+    next();
+});
 
 // Ensure data directory exists
 async function ensureDataDir() {
