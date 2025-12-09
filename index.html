@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Attendance Management System</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Employee Attendance Management</h1>
+            <p class="subtitle">Track attendance and calculate salary deductions</p>
+            <div class="admin-controls">
+                <button id="adminLoginBtn" class="btn btn-secondary">🔐 Admin Login</button>
+                <button id="adminLogoutBtn" class="btn btn-danger" style="display: none;">🚪 Logout</button>
+                <span id="adminStatus" class="admin-status"></span>
+            </div>
+        </header>
+
+        <!-- Admin Login Modal -->
+        <div id="adminModal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Admin Login</h2>
+                <form id="adminLoginForm">
+                    <div class="form-group">
+                        <label for="adminPin">Enter Admin PIN:</label>
+                        <input type="password" id="adminPin" required placeholder="Enter PIN" maxlength="10">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Login</button>
+                    <div id="adminLoginError" class="error-message"></div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Task Summary Modal -->
+        <div id="taskModal" class="modal">
+            <div class="modal-content">
+                <span class="close-task">&times;</span>
+                <h2>Check Out - Work Summary</h2>
+                <p>Please describe what you worked on today before checking out:</p>
+                <div class="form-group">
+                    <label for="checkoutTasksInput">Today's Work / Tasks:</label>
+                    <textarea id="checkoutTasksInput" rows="6" placeholder="Enter your work summary for today..." required></textarea>
+                </div>
+                <button id="confirmCheckoutBtn" class="btn btn-danger">Confirm Check Out</button>
+                <button id="cancelCheckoutBtn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+
+        <!-- Task View Modal -->
+        <div id="taskViewModal" class="modal">
+            <div class="modal-content">
+                <span class="close-task-view">&times;</span>
+                <h2>Work Summary</h2>
+                <div id="taskViewContent" class="task-view-content"></div>
+            </div>
+        </div>
+
+        <!-- Add/Edit Task Modal -->
+        <div id="taskModalAdmin" class="modal">
+            <div class="modal-content">
+                <span class="close-task-admin">&times;</span>
+                <h2 id="taskModalTitle">Add New Task</h2>
+                <form id="taskFormAdmin">
+                    <div class="form-group">
+                        <label for="taskFormEmployee">Employee:</label>
+                        <select id="taskFormEmployee" required>
+                            <option value="">-- Select Employee --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="taskTitle">Task Title:</label>
+                        <input type="text" id="taskTitle" required placeholder="Enter task title">
+                    </div>
+                    <div class="form-group">
+                        <label for="taskDescription">Task Description:</label>
+                        <textarea id="taskDescription" rows="4" placeholder="Enter task description"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="taskDueDate">Due Date:</label>
+                        <input type="date" id="taskDueDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="taskPriority">Priority:</label>
+                        <select id="taskPriority">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Task</button>
+                    <button type="button" id="cancelTaskBtn" class="btn btn-secondary">Cancel</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Edit Record Modal (Admin Only) -->
+        <div id="editRecordModal" class="modal">
+            <div class="modal-content" style="max-width: 600px;">
+                <span class="close-edit-record">&times;</span>
+                <h2>Edit Attendance Record</h2>
+                <form id="editRecordForm">
+                    <div class="form-group">
+                        <label for="editDate">Date:</label>
+                        <input type="date" id="editDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editEmployee">Employee:</label>
+                        <select id="editEmployee" required>
+                            <option value="">-- Select Employee --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="editCheckIn">Check-in Time:</label>
+                        <input type="time" id="editCheckIn">
+                        <small>Leave empty if no check-in</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="editCheckOut">Check-out Time:</label>
+                        <input type="time" id="editCheckOut">
+                        <small>Leave empty if no check-out</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="editLeaveType">Leave/Attendance Type:</label>
+                        <select id="editLeaveType">
+                            <option value="normal">Normal (Check In/Out)</option>
+                            <option value="half-leave">Half Leave</option>
+                            <option value="work-from-home">Work From Home</option>
+                            <option value="approved-off">Full Day Approved Off</option>
+                            <option value="unapproved-off">Full Day Unapproved Off</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="editTasks">Tasks Summary:</label>
+                        <textarea id="editTasks" rows="4" placeholder="Enter work summary..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="editNotes">Admin Notes:</label>
+                        <textarea id="editNotes" rows="3" placeholder="Optional admin notes..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <button type="button" id="cancelEditBtn" class="btn btn-secondary">Cancel</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Employee Management Section -->
+        <section class="section admin-only">
+            <h2>👥 Employee Management</h2>
+            <div class="card">
+                <form id="employeeForm" class="form">
+                    <div class="form-group">
+                        <label for="employeeName">Employee Name:</label>
+                        <input type="text" id="employeeName" required placeholder="Enter employee name">
+                    </div>
+                    <div class="form-group">
+                        <label for="employeeId">Employee ID:</label>
+                        <input type="text" id="employeeId" required placeholder="Enter employee ID">
+                    </div>
+                    <div class="form-group">
+                        <label for="monthlySalary">Monthly Salary (₹):</label>
+                        <input type="number" id="monthlySalary" required min="0" step="0.01" placeholder="Enter monthly salary">
+                    </div>
+                    <div class="form-group">
+                        <label for="workHours">Expected Work Hours/Day:</label>
+                        <input type="number" id="workHours" required min="1" max="24" step="0.5" value="8" placeholder="Hours per day">
+                    </div>
+                    <div class="form-group">
+                        <label for="checkInTime">Expected Check-in Time:</label>
+                        <input type="time" id="checkInTime" required value="09:00">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Employee</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Employee List</h3>
+                <div id="employeeList" class="employee-list"></div>
+            </div>
+        </section>
+
+        <!-- Employee View Section (Non-Admin) -->
+        <section class="section employee-view">
+            <h2>👤 My Information</h2>
+            <div class="card">
+                <div class="form-group">
+                    <label for="employeeSelectView">Select Your Employee ID:</label>
+                    <select id="employeeSelectView">
+                        <option value="">-- Select Your ID --</option>
+                    </select>
+                </div>
+                <div id="employeeInfoView" class="employee-info-view"></div>
+            </div>
+        </section>
+
+        <!-- Attendance Tracking Section -->
+        <section class="section">
+            <h2>⏰ Daily Attendance</h2>
+            <div class="card">
+                <div class="form-group">
+                    <label for="attendanceDate">Select Date:</label>
+                    <input type="date" id="attendanceDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="attendanceEmployee">Select Employee:</label>
+                    <select id="attendanceEmployee" required>
+                        <option value="">-- Select Employee --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="leaveType">Leave/Attendance Type:</label>
+                    <select id="leaveType">
+                        <option value="normal">Normal (Check In/Out)</option>
+                        <option value="half-leave">Half Leave</option>
+                        <option value="work-from-home">Work From Home</option>
+                        <option value="approved-off">Full Day Approved Off</option>
+                        <option value="unapproved-off">Full Day Unapproved Off</option>
+                    </select>
+                    <small>Select leave type before checking in/out</small>
+                </div>
+                <div class="attendance-controls">
+                    <button id="checkInBtn" class="btn btn-success">Check In</button>
+                    <button id="checkOutBtn" class="btn btn-danger">Check Out</button>
+                </div>
+                <div id="attendanceStatus" class="attendance-status"></div>
+            </div>
+
+            <div class="card">
+                <h3>Today's Attendance Records</h3>
+                <div id="todayAttendance" class="attendance-records"></div>
+            </div>
+
+            <!-- Admin Record Management -->
+            <div class="card admin-only">
+                <h3>🔧 Admin: Manage Records</h3>
+                <div class="form-group">
+                    <label for="adminRecordDate">Select Date:</label>
+                    <input type="date" id="adminRecordDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="adminRecordEmployee">Select Employee:</label>
+                    <select id="adminRecordEmployee" required>
+                        <option value="">-- Select Employee --</option>
+                    </select>
+                </div>
+                <div class="admin-record-controls">
+                    <button id="editRecordBtn" class="btn btn-primary">Edit Record</button>
+                    <button id="deleteRecordBtn" class="btn btn-danger">Delete Record</button>
+                    <button id="resetRecordBtn" class="btn btn-secondary">Reset Record</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Attendance History Section -->
+        <section class="section admin-only">
+            <h2>📋 Attendance History</h2>
+            <div class="card">
+                <div class="form-group">
+                    <label for="historyEmployee">Select Employee:</label>
+                    <select id="historyEmployee">
+                        <option value="">-- All Employees --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="historyMonth">Select Month:</label>
+                    <input type="month" id="historyMonth" required>
+                </div>
+                <button id="viewHistoryBtn" class="btn btn-secondary">View History</button>
+            </div>
+            <div id="attendanceHistory" class="card"></div>
+        </section>
+
+        <!-- Task Management Section (Admin Only) -->
+        <section class="section admin-only">
+            <h2>📋 Task Management</h2>
+            <div class="card">
+                <div class="task-header">
+                    <h3>Employee Tasks</h3>
+                    <button id="addTaskBtn" class="btn btn-primary add-task-btn" title="Add New Task">
+                        <span style="font-size: 1.2em;">+</span> Add Task
+                    </button>
+                </div>
+                <div class="form-group">
+                    <label for="taskEmployee">Select Employee:</label>
+                    <select id="taskEmployee" required>
+                        <option value="">-- Select Employee --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="taskMonth">Select Month:</label>
+                    <input type="month" id="taskMonth" required>
+                </div>
+                <button id="viewTasksBtn" class="btn btn-secondary">View Tasks</button>
+                <div id="tasksList" class="tasks-list"></div>
+            </div>
+        </section>
+
+        <!-- Salary Calculation Section -->
+        <section class="section admin-only">
+            <h2>💰 Salary Deduction Calculator</h2>
+            <div class="card">
+                <div class="form-group">
+                    <label for="salaryEmployee">Select Employee:</label>
+                    <select id="salaryEmployee" required>
+                        <option value="">-- Select Employee --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="salaryMonth">Select Month:</label>
+                    <input type="month" id="salaryMonth" required>
+                </div>
+                <div class="form-group">
+                    <label for="deductionRate">Deduction Rate (% per hour):</label>
+                    <input type="number" id="deductionRate" min="0" max="100" step="0.1" value="1.25" placeholder="% deduction per hour">
+                    <small>Default: 1.25% per hour (assuming 8 hours/day = 100% deduction for full day)</small>
+                </div>
+                <button id="calculateSalaryBtn" class="btn btn-primary">Calculate Deductions</button>
+            </div>
+            <div id="salaryCalculation" class="card"></div>
+        </section>
+
+        <!-- Help Section -->
+        <section class="section">
+            <h2>❓ How to Use</h2>
+            <div class="card">
+                <div class="help-content">
+                    <h3>1. Employee Check-In / Check-Out</h3>
+                    <ul>
+                        <li>Select your name from the Employees list (or add a new employee if allowed).</li>
+                        <li>Click "Check In" when you arrive.</li>
+                        <li>At the end of the day, click "Check Out".</li>
+                        <li>Before checkout, write your "Today's Work / Tasks" in the task box or popup.</li>
+                    </ul>
+
+                    <h3>2. Admin (Owner) Mode</h3>
+                    <ul>
+                        <li>Click the "Admin Login" button.</li>
+                        <li>Enter the Admin PIN to unlock full access.</li>
+                        <li>In Admin Mode you can:
+                            <ul>
+                                <li>View attendance history for all employees.</li>
+                                <li>See salary, deductions, and total payable amounts (decrypted).</li>
+                                <li>Review daily task summaries for each employee.</li>
+                                <li>Export data for backup.</li>
+                            </ul>
+                        </li>
+                    </ul>
+
+                    <h3>3. Data Storage & Privacy</h3>
+                    <ul>
+                        <li>All data is stored locally in your browser using localStorage.</li>
+                        <li>Sensitive fields (salary and deductions) are encrypted and only visible in Admin Mode.</li>
+                        <li>No server or database is required.</li>
+                        <li>Data persists between sessions and works offline on this device.</li>
+                    </ul>
+
+                    <h3>4. Month-End Salary Calculation</h3>
+                    <ul>
+                        <li>Open Admin Mode.</li>
+                        <li>Select a month and an employee (or all employees).</li>
+                        <li>The system will calculate:
+                            <ul>
+                                <li>Total late minutes</li>
+                                <li>Total break overuse</li>
+                                <li>Total deductions</li>
+                                <li>Final salary after deductions</li>
+                            </ul>
+                        </li>
+                        <li>You can export or copy this data for your records.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Export Section (Admin Only) -->
+        <section class="section admin-only">
+            <h2>💾 Export Data</h2>
+            <div class="card">
+                <p>Export all attendance data, tasks, and salary information for backup.</p>
+                <div class="export-controls">
+                    <button id="exportJsonBtn" class="btn btn-primary">Export as JSON</button>
+                    <button id="exportCsvBtn" class="btn btn-secondary">Export as CSV</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
+
