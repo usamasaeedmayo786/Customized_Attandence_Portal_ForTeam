@@ -305,6 +305,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const currentMonth = new Date().toISOString().slice(0, 7);
     document.getElementById('historyMonth').value = currentMonth;
     document.getElementById('salaryMonth').value = currentMonth;
+    const myHistoryMonth = document.getElementById('myHistoryMonth');
+    if (myHistoryMonth) myHistoryMonth.value = currentMonth;
     
     // Initialize admin mode
     initializeAdminMode();
@@ -333,6 +335,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('calculateSalaryBtn').addEventListener('click', calculateSalary);
     document.getElementById('attendanceDate').addEventListener('change', loadTodayAttendance);
     document.getElementById('employeeSelectView').addEventListener('change', loadEmployeeInfoView);
+    const viewMyHistoryBtn = document.getElementById('viewMyHistoryBtn');
+    if (viewMyHistoryBtn) viewMyHistoryBtn.addEventListener('click', viewMyAttendanceHistory);
     document.getElementById('exportJsonBtn').addEventListener('click', exportDataAsJSON);
     document.getElementById('exportCsvBtn').addEventListener('click', exportDataAsCSV);
     document.getElementById('editRecordBtn').addEventListener('click', showEditRecordModal);
@@ -841,11 +845,19 @@ async function loadEmployees() {
         option4.textContent = `${emp.name} (${emp.id})`;
         employeeSelectView.appendChild(option4);
         
-        if (adminRecordEmployee) {
+        const myHistoryEmployee = document.getElementById('myHistoryEmployee');
+        if (myHistoryEmployee) {
             const option5 = document.createElement('option');
             option5.value = emp.id;
             option5.textContent = `${emp.name} (${emp.id})`;
-            adminRecordEmployee.appendChild(option5);
+            myHistoryEmployee.appendChild(option5);
+        }
+        
+        if (adminRecordEmployee) {
+            const option6 = document.createElement('option');
+            option6.value = emp.id;
+            option6.textContent = `${emp.name} (${emp.id})`;
+            adminRecordEmployee.appendChild(option6);
         }
         
         // Populate task employee dropdowns
@@ -1189,21 +1201,8 @@ function loadTodayAttendance() {
         return;
     }
     
-    // Filter by employee if not admin
-    let displayRecords = records;
-    if (!isAdmin) {
-        const selectedEmployeeId = document.getElementById('employeeSelectView').value;
-        if (selectedEmployeeId) {
-            displayRecords = records.filter(r => r.employeeId === selectedEmployeeId);
-        } else {
-            displayRecords = [];
-        }
-    }
-    
-    if (displayRecords.length === 0) {
-        todayAttendance.innerHTML = '<div class="empty-state">No attendance records for this date</div>';
-        return;
-    }
+    // Show all records publicly - no filtering
+    const displayRecords = records;
     
     todayAttendance.innerHTML = displayRecords.map(record => {
         const employee = employees.find(emp => emp.id === record.employeeId);
@@ -1238,7 +1237,8 @@ function loadTodayAttendance() {
             ? `<div style="margin-top: 8px;"><strong>Tasks:</strong> ${record.tasksSummary.substring(0, 50)}${record.tasksSummary.length > 50 ? '...' : ''}</div>`
             : '';
         
-        const tasksButton = record.tasksSummary && isAdmin
+        // Show task button to everyone (not just admin)
+        const tasksButton = record.tasksSummary
             ? `<button class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.85em; margin-top: 8px;" onclick="showTaskView('${record.tasksSummary.replace(/'/g, "\\'")}', '${record.employeeName}', '${record.date}')">View Full Tasks</button>`
             : '';
         
@@ -1265,6 +1265,103 @@ function loadTodayAttendance() {
             </div>
         `;
     }).join('');
+}
+
+// Employee view of their own attendance history
+function viewMyAttendanceHistory() {
+    const employeeId = document.getElementById('myHistoryEmployee').value;
+    const month = document.getElementById('myHistoryMonth').value;
+    const historyDiv = document.getElementById('myAttendanceHistory');
+    
+    if (!employeeId || !month) {
+        alert('Please select your employee ID and month');
+        return;
+    }
+    
+    let records = attendanceRecords.filter(record => {
+        const recordMonth = record.date.slice(0, 7);
+        return record.employeeId === employeeId && recordMonth === month;
+    });
+    
+    if (records.length === 0) {
+        historyDiv.innerHTML = '<div class="empty-state">No attendance records found for this period</div>';
+        return;
+    }
+    
+    // Sort by date
+    records.sort((a, b) => a.date.localeCompare(b.date));
+    
+    const tableRows = records.map(record => {
+        let status = 'Absent';
+        const leaveType = record.leaveType || 'normal';
+        
+        if (record.isFullDayOff) {
+            status = leaveType === 'approved-off' ? 'Approved Off' : 'Unapproved Off';
+        } else if (record.checkIn && record.checkOut) {
+            status = record.isLate || record.isEarlyLeave ? 'Late/Early' : 'Present';
+        } else if (record.checkIn || record.checkOut) {
+            status = 'Partial';
+        }
+        
+        const leaveTypeDisplay = leaveType !== 'normal' 
+            ? `<span class="leave-type-badge ${leaveType}">${getLeaveTypeLabel(leaveType)}</span>`
+            : '-';
+        
+        const tasksDisplay = record.tasksSummary 
+            ? `<button class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.85em;" onclick="showTaskView('${record.tasksSummary.replace(/'/g, "\\'")}', '${record.employeeName}', '${record.date}')">View</button>`
+            : '-';
+        
+        return `
+            <tr>
+                <td>${record.date}</td>
+                <td>${record.checkIn || '-'}</td>
+                <td>${record.checkOut || '-'}</td>
+                <td>${record.workHours ? record.workHours.toFixed(2) + ' hrs' : '-'}</td>
+                <td>${leaveTypeDisplay}</td>
+                <td><span class="status ${status.toLowerCase().replace('/', '-').replace(' ', '-')}">${status}</span></td>
+                <td>${tasksDisplay}</td>
+            </tr>
+        `;
+    }).join('');
+    
+    // Calculate summary statistics
+    const totalDays = records.length;
+    const presentDays = records.filter(r => r.checkIn && r.checkOut && !r.isFullDayOff).length;
+    const absentDays = records.filter(r => !r.checkIn && !r.checkOut && !r.isFullDayOff).length;
+    const approvedOffDays = records.filter(r => r.leaveType === 'approved-off').length;
+    const unapprovedOffDays = records.filter(r => r.leaveType === 'unapproved-off').length;
+    const totalWorkHours = records.reduce((sum, r) => sum + (r.workHours || 0), 0);
+    
+    historyDiv.innerHTML = `
+        <h3>My Attendance History - ${new Date(month + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h3>
+        <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+            <h4>Summary</h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-top: 10px;">
+                <div><strong>Total Days:</strong> ${totalDays}</div>
+                <div><strong>Present:</strong> ${presentDays}</div>
+                <div><strong>Absent:</strong> ${absentDays}</div>
+                <div><strong>Approved Off:</strong> ${approvedOffDays}</div>
+                <div><strong>Unapproved Off:</strong> ${unapprovedOffDays}</div>
+                <div><strong>Total Work Hours:</strong> ${totalWorkHours.toFixed(2)} hrs</div>
+            </div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Check-in</th>
+                    <th>Check-out</th>
+                    <th>Work Hours</th>
+                    <th>Leave Type</th>
+                    <th>Status</th>
+                    <th>Tasks</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${tableRows}
+            </tbody>
+        </table>
+    `;
 }
 
 async function viewHistory() {
